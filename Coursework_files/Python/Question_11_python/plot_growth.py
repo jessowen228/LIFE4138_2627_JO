@@ -2,8 +2,12 @@
 
 """
 Description of code function:
+The script looks at growth over time of a control group and a pesticide group. 
+It reads length measurements and calculates a summary.
+Uses the summary to produce a line plot with error bars, the plot is then saved as a png.
 
 Suggested Improvements:
+commented throughout
 
 """
 
@@ -64,7 +68,7 @@ def calculate_summary(df):
     summary = (
         df.groupby(["group", "time"])
         .agg(
-            mean=("lenghth", "median"), #no growth column
+            mean=("length", "mean"), #mean instead of median
             sd=("length", "std"),
             n=("length", "count")
         )
@@ -72,7 +76,7 @@ def calculate_summary(df):
     )
 
     summary["sem"] = (
-        summary["sd"] / summary["n"]
+        summary["sd"] / np.sqrt(summary["n"]) # added np.qurt() - beacsue sem = sd / square root(n), not sem = sd / n
     )
 
     return summary
@@ -114,7 +118,7 @@ def plot_growth(df, summary):
         ax.errorbar(
             group_summary["time"],
             group_summary["mean"],
-            error=group_summary["sem"],
+            yerr=group_summary["sem"], #yerr instead of error
             fmt="o-",
             color=colour,
             linewidth=2.5,
@@ -167,3 +171,4 @@ def main():
 
     print(f"\nFigure saved to: {OUTPUT_PNG}")
 
+main() # added main() - the script doesn't run without this function
