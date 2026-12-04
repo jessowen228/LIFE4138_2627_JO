@@ -9,7 +9,7 @@ OUTPUT_FILTERED <- "filtered_pumpkins.csv"
 
 THREE_COUNTRIES <- c("Germany", "Italy", "Canada")
 
-
+# reads in the data and checks required columns exist
 load_data <- function(filename) {
   pumpkins <- read.csv(filename)
   required_columns <- c(
@@ -25,7 +25,8 @@ load_data <- function(filename) {
   missing <- setdiff(required_columns, names(pumpkins))
 
 # setdiff gives the required columns that are not in the file
-    
+
+# stop the script running if any columns are missing
   if (length(missing) > 0) {
     stop(
       paste(
@@ -38,6 +39,7 @@ load_data <- function(filename) {
   return(pumpkins)
 }
 
+# converts pounds to kilograms
 lbs_to_kg <- function(x){
   y <- x*0.45359237
   return(y)
@@ -53,6 +55,7 @@ filter_pumpkins <- function(pumpkins) {
   return(filtered_pumpkins)
 }
 
+# mean pumpkin weight for each country
 summary_pumpkins <- function(pumpkins) {
   
   pumpkins %>%
@@ -66,6 +69,7 @@ summary_pumpkins <- function(pumpkins) {
 # na.rm = TRUE ignores missing weights
 # .groups = "drop" removes the grouping afterwards so it doesn't affect later steps
 
+# mean pumpkin weight for each variety within each country
 summary_2 <- function(filtered_pumpkins) {
   
   filtered_pumpkins %>%
@@ -78,13 +82,13 @@ summary_2 <- function(filtered_pumpkins) {
 
 pumpkins <- load_data(INPUT_CSV)
 
-
+# shows the 5 heaviest pumpkins
 pumpkins %>%
   select(weight_lbs, variety, country, state_prov, id) %>%
   arrange(desc(weight_lbs)) %>%
   head(5)
 
-
+# adds a new column with the weight in kg
 pumpkins$weight_kg <- lbs_to_kg(pumpkins$weight_lbs)
 
 
@@ -101,7 +105,9 @@ pumpkins$weight_class <- case_when(pumpkins$weight_lbs < 480 ~ 'light',
                                    pumpkins$weight_lbs < 950 ~ 'medium',
                                    TRUE ~ 'heavy')
 
+# TRUE ~ 'heavy' catches everything left over (950 lbs and above)
 
+# scatter plot of estimated weight against actual weight, coloured by weight class:
 ggplot(aes(x = est_weight, y = weight_lbs, colour = weight_class), data = pumpkins) +
   geom_point(size = 0.5) +
   geom_abline() +
@@ -118,27 +124,29 @@ ggplot(aes(x = est_weight, y = weight_lbs, colour = weight_class), data = pumpki
         panel.grid.major.y = element_line(colour = "grey")
   )
 
-
+# keeps only germany, italy and canada
 filtered_pumpkins <- filter_pumpkins(pumpkins)
 
+# saves filtered data as a csv
 write.csv(
   filtered_pumpkins,
   OUTPUT_FILTERED,
-  row.names = FALSE
+  row.names = FALSE 
 )
+# row.names = false, stops R adding an extra column of row numbers
 
-
+# mean weight for each country, then picks out the country with the highest mean
 country_means <- summary_pumpkins(filtered_pumpkins)             
 top_country <- country_means %>%                                 
   filter(mean_weight == max(mean_weight)) %>%
   select(country)
 
-
+# mean weight for each variety and country, then finds the combination with the lowest mean
 variety_means <- summary_2(filtered_pumpkins)                    
 lowest <- variety_means %>%                                      
   filter(mean_weight == min(mean_weight))
 
-
+# boxplot of pumpkin weight in each country:
 ggplot(aes(x = country, y = weight_lbs), data = filtered_pumpkins) +
   geom_boxplot(fill = "lightblue3") +
   labs(x = "Country", y = "Weight (lbs)") +
@@ -153,7 +161,7 @@ ggplot(aes(x = country, y = weight_lbs), data = filtered_pumpkins) +
     panel.grid.major.y = element_line(colour = "grey90")
   )
 
-
+# boxplots of weight by country, with a separate panel for each variety:
 ggplot(filtered_pumpkins, aes(x = country, y = weight_lbs, fill=country)) +
   geom_boxplot() +
   facet_wrap(~variety) +
@@ -172,3 +180,5 @@ cat("\nMean weight per variety and country:\n")
 print(variety_means)
 cat("\nVariety and country with the lowest mean weight:\n")
 print(lowest)
+
+# \n starts a new line

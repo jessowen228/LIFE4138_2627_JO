@@ -3,6 +3,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
 
+# default loads in the data and if not found prints a message
 def load_data(filename, sep="\t"):
     try:
         return pd.read_csv(filename, sep=sep)
@@ -28,6 +29,7 @@ neglogfold = -1
 # log fold change more than 1 and a p-value less than 0.05 = significantly upregulated
 # log fold change less than -1 and a p-value less than 0.05 = significantly downregulated
 
+# checks data for missing values that might impact results:
 def quality_check(data, title):
     print(title)
     print("Missing values per column:")
@@ -42,6 +44,7 @@ for data, title in zip(datasets, titles):
 # zip pairs up items of 2 lists
 # loop runs to check both datasets
 
+# uses the data to find genes that are upregulated, downregulated or not significant:
 def add_regulation(data):
     data["regulation"] = np.select(
         [
@@ -56,6 +59,7 @@ def add_regulation(data):
 df_1 = add_regulation(df_1)
 df_2 = add_regulation(df_2)
 
+# counts how many genes are Up, Down and NS in each comparison
 print(titles[0])
 print(df_1["regulation"].value_counts())
 
@@ -71,16 +75,18 @@ df_merged = pd.merge(df_1, df_2, on="gene_id", suffixes=suffixes)
 
 print(pd.crosstab(df_merged["regulation" + suffixes[0]], df_merged["regulation" + suffixes[1]]))
 
+# volcano plot: log2 fold change (x) against significance (y), coloured by regulation:
 def volcano_plot(data, title, ax):
     sns.scatterplot(
         x=data["log2FoldChange"],
-        y=-np.log10(data["padj"]),
+        y=-np.log10(data["padj"]), # -log10 so the most significant genes are highest
         hue=data["regulation"],
         palette={"Up": "red", "Down": "blue", "NS": "grey"},
-        s=10,
+        s=10, # small point size
         ax=ax,
     )
- 
+
+# dashed lines show the fold change and p-value cut-offs
     ax.axvline(poslogfold, linestyle="--", color="black")
     ax.axvline(neglogfold, linestyle="--", color="black")
     ax.axhline(-np.log10(p_value), linestyle="--", color="black")
@@ -89,20 +95,22 @@ def volcano_plot(data, title, ax):
     ax.set_xlabel("log2 fold change")
     ax.set_ylabel("-log10(adjusted p-value)")
 
-
+# creates a figure with 2 plots side by side, one for each comparison
 fig, axes = plt.subplots(1, 2, figsize=(12, 5))
 
 for data, title, ax in zip(datasets, titles, axes):
     volcano_plot(data, title, ax)
 
-plt.tight_layout()
+plt.tight_layout() # stops overlapping
 plt.show()
 
+# MA plot: mean expression (x) against log fold change (y), shows if fold change depends on expression level:
 def ma_plot(data, title, ax):
     ns = data[data["regulation"] == "NS"]
     up = data[data["regulation"] == "Up"]
     down = data[data["regulation"] == "Down"]
 
+# log2 of baseMean puts expression on the same log scale as the fold change
     ax.scatter(np.log2(ns["baseMean"]), ns["log2FoldChange"],
                s=4, color="lightgrey", alpha=0.5, label="NS")
     ax.scatter(np.log2(up["baseMean"]), up["log2FoldChange"],
@@ -110,6 +118,7 @@ def ma_plot(data, title, ax):
     ax.scatter(np.log2(down["baseMean"]), down["log2FoldChange"],
                s=4, color="blue", alpha=0.8, label="Down")
 
+# solid line at 0 = no change, dashed lines at the fold change cut-offs
     ax.axhline(0, color="0.4", linewidth=0.9)
     for fc in (poslogfold, neglogfold):
         ax.axhline(fc, color="0.6", linewidth=0.8, linestyle="--")
@@ -130,7 +139,7 @@ for data, title, ax in zip(datasets, titles, axes):
 plt.tight_layout()
 plt.show()
 
-
+# histogram of raw p-values:
 def pvalue_histogram(data, title, ax):
     sns.histplot(data["pvalue"].dropna(), bins=50, ax=ax) # .dropna() removes NaN vaules
     ax.set_title(title)
@@ -146,8 +155,10 @@ for data, title, ax in zip(datasets, titles, axes):
 plt.tight_layout()
 plt.show()
 
+# number of genes to show in the heatmap
 top_n = 20
 
+# for each gene takes the smaller (more significant) padj of the two comparisons
 df_merged["min_padj"] = np.minimum(df_merged["padj_" + titles[0]], df_merged["padj_" + titles[1]])
 top_genes = df_merged.sort_values("min_padj").head(top_n)
 
@@ -157,9 +168,12 @@ for name in titles:
 
 heat_data = top_genes.set_index("gene_id")[lfc_columns]
 
+# heatmap of log fold change for the top genes in both comparisons
 plt.figure(figsize=(5, 9))
 sns.heatmap(heat_data, cmap="coolwarm", center=0, yticklabels=True,
-            cbar_kws={"label": "log2 fold change"})
+            cbar_kws={"label": "log2 fold change"}) 
+
+# center=0 makes white = no change, red = up, blue = down
 
 plt.title("Top " + str(top_n) + " genes by adjusted p-value")
 plt.xlabel("Comparison")
@@ -167,6 +181,7 @@ plt.ylabel("Gene")
 plt.tight_layout()
 plt.show()
 
+# colums to show in the gene lists
 cols = ["gene_id", "log2FoldChange", "pvalue", "padj"]
 
 for data, title in zip(datasets, titles):

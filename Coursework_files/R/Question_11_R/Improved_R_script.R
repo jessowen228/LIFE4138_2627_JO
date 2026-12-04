@@ -229,7 +229,7 @@ export_results <- function(long_data,
   write.csv(
     summary,
     OUTPUT_SUMMARY,
-    row.names = FALSE #changed from TRUE
+    row.names = FALSE #changed from TRUE, row.names = false, stops R adding an extra column of row numbers
   )
   
   write.csv(
